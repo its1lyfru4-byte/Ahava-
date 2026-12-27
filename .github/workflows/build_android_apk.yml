@@ -1,0 +1,54 @@
+name: Build Ahavia Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Organize files into Flutter lib folders
+        run: |
+          mkdir -p lib/models lib/services lib/screens
+          [ -f main.dart ] && mv main.dart lib/main.dart
+          [ -f user_profile.dart ] && mv user_profile.dart lib/models/user_profile.dart
+          [ -f auth_verification_service.dart ] && mv auth_verification_service.dart lib/services/auth_verification_service.dart
+          [ -f welcome_screen.dart ] && mv welcome_screen.dart lib/screens/welcome_screen.dart
+          [ -f auth_otp_screen.dart ] && mv auth_otp_screen.dart lib/screens/auth_otp_screen.dart
+          [ -f status_select_screen.dart ] && mv status_select_screen.dart lib/screens/status_select_screen.dart
+          [ -f verification_flow_screen.dart ] && mv verification_flow_screen.dart lib/screens/verification_flow_screen.dart
+          [ -f home_shell.dart ] && mv home_shell.dart lib/screens/home_shell.dart
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create . --org com.ahavia.app --project-name ahavia --platforms=android
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload Ahavia APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahavia-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
