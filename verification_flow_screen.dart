@@ -70,7 +70,9 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
     });
     try {
       await _service.submitLegalDocument(
+        fullName: widget.userName,
         status: widget.status,
+        aadhaarLast4: _last4 ?? '0000',
         referenceNumber: _docRefCtrl.text,
         issuingAuthority: _issuerCtrl.text,
       );

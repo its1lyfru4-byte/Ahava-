@@ -28,35 +28,55 @@ class _AuthOtpScreenState extends State<AuthOtpScreen> {
       _loading = true;
       _error = null;
     });
-    final demoOtp = await _service.sendEmailOtp(_emailCtrl.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _otpSent = true;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Demo Email OTP sent: $demoOtp')),
-    );
+    try {
+      await _service.sendEmailOtp(_emailCtrl.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _otpSent = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('OTP sent to ${_emailCtrl.text.trim()}! Check your inbox.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Could not send OTP: $e';
+      });
+    }
   }
 
   Future<void> _verifyOtp() async {
+    if (_otpCtrl.text.trim().length < 6) {
+      setState(() => _error = 'Enter the full OTP code from your email.');
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
-    final ok = await _service.verifyEmailOtp(_otpCtrl.text);
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (!ok) {
-      setState(() => _error = 'Incorrect OTP. Check the demo notification.');
-      return;
+    try {
+      final ok = await _service.verifyEmailOtp(_otpCtrl.text);
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (!ok) {
+        setState(() => _error = 'Invalid or expired OTP code.');
+        return;
+      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StatusSelectScreen(userName: _nameCtrl.text.trim()),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Verification failed: $e';
+      });
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => StatusSelectScreen(userName: _nameCtrl.text.trim()),
-      ),
-    );
   }
 
   @override
@@ -74,7 +94,7 @@ class _AuthOtpScreenState extends State<AuthOtpScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Your email stays completely private and is used only for OTP authentication.',
+              'We will send a real verification code from Ahavia to your email inbox.',
               style: TextStyle(color: Colors.black54, fontSize: 13),
             ),
             const SizedBox(height: 24),
@@ -93,9 +113,9 @@ class _AuthOtpScreenState extends State<AuthOtpScreen> {
               TextField(
                 controller: _otpCtrl,
                 keyboardType: TextInputType.number,
-                maxLength: 6,
+                maxLength: 10,
                 decoration: const InputDecoration(
-                  labelText: '6-Digit Email OTP',
+                  labelText: 'Email OTP Code',
                   counterText: '',
                 ),
               ),
@@ -109,7 +129,7 @@ class _AuthOtpScreenState extends State<AuthOtpScreen> {
               onPressed: _loading ? null : (_otpSent ? _verifyOtp : _sendOtp),
               child: Text(_loading
                   ? 'Please wait...'
-                  : (_otpSent ? 'Verify OTP & Continue' : 'Send 6-Digit OTP')),
+                  : (_otpSent ? 'Verify OTP & Continue' : 'Send Email OTP')),
             ),
           ],
         ),
