@@ -40,6 +40,13 @@ jobs:
       - name: Generate Android project files
         run: flutter create . --org com.ahavia.app --project-name ahavia --platforms=android
 
+      - name: Add Android INTERNET permission
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' "$MANIFEST"
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
