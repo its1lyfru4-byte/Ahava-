@@ -19,8 +19,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         ? '100% ஆவணங்கள் சரிபார்க்கப்பட்ட சமூகம்'
         : '100% Document-Verified Community';
     final headline = _isTamil
-        ? 'உங்கள் இரண்டாவது அத்தியாயத்திற்கான உண்மையான தளம்.'
-        : 'A genuine space for your second chapter.';
+        ? 'இரு இதயங்கள் தங்கள் நிரந்தரத்தைக் கண்டறியும் இடம்.'
+      
+        : 'Where Two Hearts Find Their Forever.'
+          
     final subtitle = _isTamil
         ? 'விவாகரத்து பெற்றவர்கள், விவாகரத்து நிலுவையில் உள்ளவர்கள் மற்றும் துணையை இழந்தவர்களுக்காக மட்டுமே.'
         : 'Exclusively for divorced, awaiting divorce, and widowed individuals. Every profile is verified — zero fake accounts.';
