@@ -50,6 +50,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate Ahavia launcher icon
+        run: |
+          mkdir -p assets
+          if [ -f app_icon.png ]; then
+            cp app_icon.png assets/app_icon.png
+            dart run flutter_launcher_icons
+          fi
+
       - name: Build release APK
         run: flutter build apk --release
 
