@@ -1,4 +1,7 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/user_profile.dart';
 import '../services/auth_verification_service.dart';
 import 'home_shell.dart';
@@ -19,6 +22,7 @@ class VerificationFlowScreen extends StatefulWidget {
 
 class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
   final _service = AuthVerificationService();
+  final _picker = ImagePicker();
   final _aadhaarCtrl = TextEditingController();
   final _docRefCtrl = TextEditingController();
   final _issuerCtrl = TextEditingController();
@@ -27,7 +31,9 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
   bool _selfieDone = false;
   bool _loading = false;
   String? _last4;
-  int _matchScore = 0;
+  File? _selfieFile;
+  File? _documentFile;
+  String? _docFileName;
   String? _error;
 
   Future<void> _verifyAadhaar() async {
@@ -52,15 +58,42 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
     }
   }
 
-  Future<void> _verifySelfie() async {
-    setState(() => _loading = true);
-    final score = await _service.runSelfieLivenessCheck();
-    if (!mounted) return;
-    setState(() {
-      _selfieDone = true;
-      _matchScore = score;
-      _loading = false;
-    });
+  Future<void> _captureRealSelfie() async {
+    setState(() => _error = null);
+    try {
+      final XFile? photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        imageQuality: 85,
+        maxWidth: 1080,
+      );
+      if (photo == null) return;
+      if (!mounted) return;
+      setState(() {
+        _selfieFile = File(photo.path);
+        _selfieDone = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not open camera: $e');
+    }
+  }
+
+  Future<void> _pickDocumentFile() async {
+    setState(() => _error = null);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      );
+      if (result == null || result.files.single.path == null) return;
+      setState(() {
+        _documentFile = File(result.files.single.path!);
+        _docFileName = result.files.single.name;
+      });
+    } catch (e) {
+      setState(() => _error = 'Could not pick file: $e');
+    }
   }
 
   Future<void> _submitDocument() async {
@@ -75,8 +108,13 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
         aadhaarLast4: _last4 ?? '0000',
         referenceNumber: _docRefCtrl.text,
         issuingAuthority: _issuerCtrl.text,
+        selfieFile: _selfieFile,
+        documentFile: _documentFile,
       );
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selfie & document uploaded securely!')),
+      );
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
@@ -117,7 +155,7 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
                     keyboardType: TextInputType.number,
                     maxLength: 12,
                     decoration: const InputDecoration(
-                      labelText: '12-digit Aadhaar (never stored raw)',
+                      labelText: '12-digit Aadhaar (only last 4 saved)',
                       counterText: '',
                     ),
                   ),
@@ -133,14 +171,30 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
             ),
             const SizedBox(height: 16),
             _SectionCard(
-              title: 'Step 3B: Live Selfie Liveness Match',
+              title: 'Step 3B: Live Front-Camera Selfie',
               done: _selfieDone,
-              child: ElevatedButton.icon(
-                onPressed: (!_aadhaarDone || _selfieDone || _loading) ? null : _verifySelfie,
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: Text(_selfieDone
-                    ? 'Selfie Matched ($_matchScore%)'
-                    : 'Run Live Selfie Check'),
+              child: Column(
+                children: [
+                  if (_selfieFile != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.file(
+                        _selfieFile!,
+                        height: 180,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  ElevatedButton.icon(
+                    onPressed: (!_aadhaarDone || _loading) ? null : _captureRealSelfie,
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: Text(_selfieDone
+                        ? 'Retake Live Selfie'
+                        : 'Open Front Camera for Selfie'),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
@@ -169,10 +223,22 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
                           : 'Family Court Name',
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: (!_selfieDone || _loading) ? null : _pickDocumentFile,
+                    icon: const Icon(Icons.upload_file),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                    label: Text(_docFileName ??
+                        (isWidowed
+                            ? 'Attach Death Certificate (PDF/JPG)'
+                            : 'Attach Decree / Petition (PDF/JPG)')),
+                  ),
                   const SizedBox(height: 14),
                   ElevatedButton(
                     onPressed: (!_selfieDone || _loading) ? null : _submitDocument,
-                    child: Text(_loading ? 'Submitting...' : 'Complete Verification'),
+                    child: Text(_loading ? 'Uploading securely...' : 'Submit & Complete Verification'),
                   ),
                 ],
               ),
