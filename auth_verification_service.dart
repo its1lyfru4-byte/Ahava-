@@ -1,256 +1,95 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_profile.dart';
-import '../services/auth_verification_service.dart';
-import 'home_shell.dart';
 
-class VerificationFlowScreen extends StatefulWidget {
-  final String userName;
-  final MaritalStatus status;
+/// Live Supabase Email OTP + Private Storage verification service.
+class AuthVerificationService {
+  final SupabaseClient _supabase = Supabase.instance.client;
+  String? _pendingEmail;
 
-  const VerificationFlowScreen({
-    super.key,
-    required this.userName,
-    required this.status,
-  });
-
-  @override
-  State<VerificationFlowScreen> createState() => _VerificationFlowScreenState();
-}
-
-class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
-  final _service = AuthVerificationService();
-  final _picker = ImagePicker();
-  final _aadhaarCtrl = TextEditingController();
-  final _docRefCtrl = TextEditingController();
-  final _issuerCtrl = TextEditingController();
-
-  bool _aadhaarDone = false;
-  bool _selfieDone = false;
-  bool _loading = false;
-  String? _last4;
-  File? _selfieFile;
-  String? _error;
-
-  Future<void> _verifyAadhaar() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final last4 = await _service.verifyAadhaarMasked(_aadhaarCtrl.text);
-      if (!mounted) return;
-      setState(() {
-        _last4 = last4;
-        _aadhaarDone = true;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _captureRealSelfie() async {
-    setState(() => _error = null);
-    try {
-      final XFile? photo = await _picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: 85,
-        maxWidth: 1080,
-      );
-      if (photo == null) return; // User canceled camera
-      if (!mounted) return;
-      setState(() {
-        _selfieFile = File(photo.path);
-        _selfieDone = true;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Live selfie captured! Ready for review.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = 'Could not open camera: $e');
-    }
-  }
-
-  Future<void> _submitDocument() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await _service.submitLegalDocument(
-        fullName: widget.userName,
-        status: widget.status,
-        aadhaarLast4: _last4 ?? '0000',
-        referenceNumber: _docRefCtrl.text,
-        issuingAuthority: _issuerCtrl.text,
-      );
-      if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => HomeShell(
-            userName: widget.userName,
-            userStatus: widget.status,
-          ),
-        ),
-        (_) => false,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isWidowed = widget.status == MaritalStatus.widowed;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Identity & Status Verification')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _SectionCard(
-              title: 'Step 3A: Masked Aadhaar e-KYC',
-              done: _aadhaarDone,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _aadhaarCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 12,
-                    decoration: const InputDecoration(
-                      labelText: '12-digit Aadhaar (only last 4 saved)',
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ElevatedButton(
-                    onPressed: (_loading || _aadhaarDone) ? null : _verifyAadhaar,
-                    child: Text(_aadhaarDone
-                        ? 'Verified (XXXX XXXX $_last4)'
-                        : 'Verify Masked Aadhaar'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SectionCard(
-              title: 'Step 3B: Live Front-Camera Selfie',
-              done: _selfieDone,
-              child: Column(
-                children: [
-                  if (_selfieFile != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.file(
-                        _selfieFile!,
-                        height: 180,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  ElevatedButton.icon(
-                    onPressed: (!_aadhaarDone || _loading) ? null : _captureRealSelfie,
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: Text(_selfieDone
-                        ? 'Retake Live Selfie'
-                        : 'Open Front Camera for Selfie'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SectionCard(
-              title: 'Step 4: ${widget.status.requiredDocumentLabel}',
-              done: false,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _docRefCtrl,
-                    decoration: InputDecoration(
-                      labelText: isWidowed
-                          ? 'Death Certificate Number'
-                          : 'Case / CNR Number',
-                      hintText: isWidowed
-                          ? 'TN-CHN-DC-2023-09412'
-                          : 'TNCH04-001284-2022',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _issuerCtrl,
-                    decoration: InputDecoration(
-                      labelText: isWidowed
-                          ? 'Issuing Municipality / CRS'
-                          : 'Family Court Name',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ElevatedButton(
-                    onPressed: (!_selfieDone || _loading) ? null : _submitDocument,
-                    child: Text(_loading ? 'Submitting...' : 'Complete Verification'),
-                  ),
-                ],
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-            ],
-          ],
-        ),
-      ),
+  Future<void> sendEmailOtp(String email) async {
+    _pendingEmail = email.trim();
+    await _supabase.auth.signInWithOtp(
+      email: _pendingEmail!,
+      shouldCreateUser: true,
     );
   }
-}
 
-class _SectionCard extends StatelessWidget {
-  final String title;
-  final bool done;
-  final Widget child;
-
-  const _SectionCard({required this.title, required this.done, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: done ? Colors.green.shade400 : const Color(0xFFE6DCCF)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              ),
-              if (done) const Icon(Icons.check_circle, color: Colors.green, size: 20),
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
+  Future<bool> verifyEmailOtp(String enteredOtp) async {
+    if (_pendingEmail == null) return false;
+    final res = await _supabase.auth.verifyOTP(
+      email: _pendingEmail!,
+      token: enteredOtp.trim(),
+      type: OtpType.email,
     );
+    return res.user != null;
+  }
+
+  Future<String> verifyAadhaarMasked(String rawAadhaar12Digits) async {
+    final digits = rawAadhaar12Digits.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 12) {
+      throw ArgumentError('Please enter a valid 12-digit Aadhaar number.');
+    }
+    await Future.delayed(const Duration(milliseconds: 500));
+    return digits.substring(8);
+  }
+
+  Future<String?> _uploadPrivateFile(File file, String folderAndName) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return null;
+    final path = '${user.id}/$folderAndName';
+    await _supabase.storage.from('ahavia-verifications').upload(
+          path,
+          file,
+          fileOptions: const FileOptions(upsert: true),
+        );
+    return path;
+  }
+
+  Future<void> submitLegalDocument({
+    required String fullName,
+    required MaritalStatus status,
+    required String aadhaarLast4,
+    required String referenceNumber,
+    required String issuingAuthority,
+    File? selfieFile,
+    File? documentFile,
+  }) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) {
+      throw StateError('Please verify your email first.');
+    }
+    if (referenceNumber.trim().length < 6 || issuingAuthority.trim().isEmpty) {
+      throw ArgumentError('Please enter valid document details.');
+    }
+
+    String? selfiePath;
+    if (selfieFile != null) {
+      selfiePath = await _uploadPrivateFile(selfieFile, 'selfie.jpg');
+    }
+
+    String? docPath;
+    if (documentFile != null) {
+      final ext = documentFile.path.split('.').last.toLowerCase();
+      docPath = await _uploadPrivateFile(documentFile, 'proof.$ext');
+    }
+
+    final statusKey = status == MaritalStatus.awaitingDivorce
+        ? 'awaiting_divorce'
+        : status.name;
+
+    await _supabase.from('ahavia_profiles').upsert({
+      'id': user.id,
+      'email': user.email ?? '',
+      'full_name': fullName.trim(),
+      'marital_status': statusKey,
+      'aadhaar_last4': aadhaarLast4,
+      'selfie_verified': selfieFile != null,
+      'selfie_path': selfiePath,
+      'doc_reference': referenceNumber.trim(),
+      'issuing_authority': issuingAuthority.trim(),
+      'doc_path': docPath,
+      'verification_status': 'pending_review',
+    });
   }
 }
