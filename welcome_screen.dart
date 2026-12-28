@@ -20,7 +20,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         : '100% Document-Verified Community';
     final headline = _isTamil
         ? 'இரு இதயங்கள் தங்கள் நிரந்தரத்தைக் கண்டறியும் இடம்.'
-      
         : 'Where Two Hearts Find Their Forever.'
           
     final subtitle = _isTamil
