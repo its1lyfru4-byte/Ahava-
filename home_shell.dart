@@ -14,24 +14,24 @@ class HomeShell extends StatefulWidget {
   });
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  State createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State {
   final _supabase = Supabase.instance.client;
   int _tab = 0;
   bool _loading = false;
 
   String _myVerificationStatus = 'pending_review';
   String _filter = 'all';
-  List> _members = [];
-  List> _incomingInterests = [];
-  List> _matches = [];
-  Map<String, String> _memberNames = {};
+  List _members = [];
+  List _incomingInterests = [];
+  List _matches = [];
+  Map _memberNames = {};
 
   String? _activeChatUserId;
   String? _activeChatName;
-  List> _messages = [];
+  List _messages = [];
   final _msgCtrl = TextEditingController();
 
   String get _myId => _supabase.auth.currentUser?.id ?? '';
@@ -42,38 +42,35 @@ class _HomeShellState extends State<HomeShell> {
     _refreshAll();
   }
 
-  Future<void> _refreshAll() async {
+  Future _refreshAll() async {
     if (_myId.isEmpty) return;
     setState(() => _loading = true);
     try {
-      // 1. My own status
       final me = await _supabase
           .from('ahavia_profiles')
           .select('verification_status')
           .eq('id', _myId)
           .maybeSingle();
       if (me != null) {
-        _myVerificationStatus = me['verification_status'] as String? ?? 'pending_review';
+        _myVerificationStatus = '${me['verification_status'] ?? 'pending_review'}';
       }
 
-      // 2. Public verified members (safe fields only — zero private docs/email/Aadhaar)
       final rows = await _supabase
           .from('ahavia_public_members')
           .select('id, full_name, marital_status, verification_status')
           .neq('id', _myId);
 
-      _members = List>.from(rows);
+      _members = List.from(rows);
       _memberNames = {
-        for (final m in _members) (m['id'] as String): (m['full_name'] as String? ?? 'Member'),
+        for (final m in _members) '${m['id']}': '${m['full_name'] ?? 'Member'}',
       };
 
-      // 3. Interests & matches
       final interestRows = await _supabase
           .from('ahavia_interests')
           .select('id, from_user, to_user, status')
           .or('from_user.eq.$_myId,to_user.eq.$_myId');
 
-      final allInterests = List>.from(interestRows);
+      final allInterests = List.from(interestRows);
       _incomingInterests = allInterests
           .where((r) => r['to_user'] == _myId && r['status'] == 'pending')
           .toList();
@@ -82,13 +79,11 @@ class _HomeShellState extends State<HomeShell> {
       if (_activeChatUserId != null) {
         await _loadMessages(_activeChatUserId!);
       }
-    } catch (_) {
-      // Keep UI responsive even offline
-    }
+    } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _sendInterest(String toUserId, String name) async {
+  Future _sendInterest(String toUserId, String name) async {
     try {
       await _supabase.from('ahavia_interests').upsert({
         'from_user': _myId,
@@ -108,7 +103,7 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _respondInterest(String interestId, String status) async {
+  Future _respondInterest(String interestId, String status) async {
     await _supabase
         .from('ahavia_interests')
         .update({'status': status})
@@ -116,7 +111,7 @@ class _HomeShellState extends State<HomeShell> {
     _refreshAll();
   }
 
-  Future<void> _openChat(String otherUserId, String otherName) async {
+  Future _openChat(String otherUserId, String otherName) async {
     setState(() {
       _activeChatUserId = otherUserId;
       _activeChatName = otherName;
@@ -125,18 +120,18 @@ class _HomeShellState extends State<HomeShell> {
     await _loadMessages(otherUserId);
   }
 
-  Future<void> _loadMessages(String otherUserId) async {
+  Future _loadMessages(String otherUserId) async {
     final rows = await _supabase
         .from('ahavia_messages')
         .select('id, sender_id, receiver_id, body, created_at')
         .or('and(sender_id.eq.$_myId,receiver_id.eq.$otherUserId),and(sender_id.eq.$otherUserId,receiver_id.eq.$_myId)')
         .order('created_at', ascending: true);
     if (mounted) {
-      setState(() => _messages = List>.from(rows));
+      setState(() => _messages = List.from(rows));
     }
   }
 
-  Future<void> _sendMessage() async {
+  Future _sendMessage() async {
     final text = _msgCtrl.text.trim();
     if (text.isEmpty || _activeChatUserId == null) return;
     _msgCtrl.clear();
@@ -148,7 +143,7 @@ class _HomeShellState extends State<HomeShell> {
     await _loadMessages(_activeChatUserId!);
   }
 
-  Future<void> _signOut() async {
+  Future _signOut() async {
     await _supabase.auth.signOut();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
@@ -277,9 +272,9 @@ class _HomeShellState extends State<HomeShell> {
                   itemCount: filtered.length,
                   itemBuilder: (_, i) {
                     final m = filtered[i];
-                    final id = m['id'] as String;
-                    final name = m['full_name'] as String? ?? 'Member';
-                    final st = _formatStatus(m['marital_status'] as String? ?? 'divorced');
+                    final id = '${m['id']}';
+                    final name = '${m['full_name'] ?? 'Member'}';
+                    final st = _formatStatus('${m['marital_status'] ?? 'divorced'}');
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       color: Colors.white,
@@ -329,16 +324,16 @@ class _HomeShellState extends State<HomeShell> {
           Card(
             color: Colors.white,
             child: ListTile(
-              title: Text(_memberNames[r['from_user']] ?? 'Verified Member'),
+              title: Text('${_memberNames['${r['from_user']}'] ?? 'Verified Member'}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextButton(
-                    onPressed: () => _respondInterest(r['id'] as String, 'declined'),
+                    onPressed: () => _respondInterest('${r['id']}', 'declined'),
                     child: const Text('Decline'),
                   ),
                   FilledButton(
-                    onPressed: () => _respondInterest(r['id'] as String, 'accepted'),
+                    onPressed: () => _respondInterest('${r['id']}', 'accepted'),
                     child: const Text('Accept'),
                   ),
                 ],
@@ -353,8 +348,8 @@ class _HomeShellState extends State<HomeShell> {
           const Text('Accepted connections appear here.', style: TextStyle(color: Colors.black45)),
         for (final r in _matches)
           Builder(builder: (_) {
-            final otherId = (r['from_user'] == _myId ? r['to_user'] : r['from_user']) as String;
-            final otherName = _memberNames[otherId] ?? 'Verified Member';
+            final otherId = '${r['from_user'] == _myId ? r['to_user'] : r['from_user']}';
+            final otherName = '${_memberNames[otherId] ?? 'Verified Member'}';
             return Card(
               color: Colors.white,
               child: ListTile(
@@ -404,7 +399,7 @@ class _HomeShellState extends State<HomeShell> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    m['body'] as String? ?? '',
+                    '${m['body'] ?? ''}',
                     style: TextStyle(color: isMe ? Colors.white : Colors.black87),
                   ),
                 ),
