@@ -14,10 +14,10 @@ class HomeShell extends StatefulWidget {
   });
 
   @override
-  State createState() => _HomeShellState();
+  State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State {
+class _HomeShellState extends State<HomeShell> {
   final _supabase = Supabase.instance.client;
   int _tab = 0;
   bool _loading = false;
